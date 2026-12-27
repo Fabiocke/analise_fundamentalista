@@ -18,13 +18,13 @@ REPORTS = {
 }
 
 class FundamentalAnalysis:
-    def __init__(self, year: int, quarter: int, tickers=[], sectors=[], subsectors=[], segments=[], statement='consolidated', accumulated=False):
+    def __init__(self, year: int, quarter: int, tickers=(), sectors=(), subsectors=(), segments=(), statement='consolidated', accumulated=False):
         self.year = year
         self.quarter = quarter
         self.tickers = [t[:4] for t in tickers]
-        self.sectors = sectors
-        self.subsectors = subsectors
-        self.segments = segments
+        self.sectors = list(sectors)
+        self.subsectors = list(subsectors)
+        self.segments = list(segments)
         self.statement = statement
         self.accumulated = accumulated
         self.reports = {}
@@ -51,13 +51,15 @@ class FundamentalAnalysis:
         return self.reports[code]
 
     def horizontal_analysis(self, code):
-        df = self.summary_report(code)
+        """Compara cada conta do relatório com o mesmo trimestre do ano anterior."""
         code = code if isinstance(code, str) else REPORTS[code][0]
+        df = self.get_report(code).data
 
-        prev_df = Report(code, self.year - 1, self.quarter, self.tickers, self.statement, accumulated=self.accumulated).df
+        filters = dict(tickers=self.tickers, sectors=self.sectors, subsectors=self.subsectors, segments=self.segments)
+        prev_df = Report(code, self.year - 1, self.quarter, self.statement, accumulated=self.accumulated).get(**filters)
         prev_df = prev_df.assign(QUARTER=prev_df['DT_REFER'].dt.month, PREV_VALUE=prev_df['VL_CONTA'])[['CD_CVM', 'QUARTER', 'CD_CONTA', 'PREV_VALUE']]
 
-        df = df.assign(QUARTER=df['DT_REFER'].dt.month).merge(prev_df)
+        df = df.assign(QUARTER=df['DT_REFER'].dt.month).merge(prev_df, on=['CD_CVM', 'QUARTER', 'CD_CONTA'])
         df['HORIZONTAL_ANALYSIS'] = (df['VL_CONTA'] / df['PREV_VALUE'] - 1).fillna(0)
         return df
 

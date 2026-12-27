@@ -1,10 +1,13 @@
+import logging
+import warnings
+
 import pandas as pd
 import requests
-import warnings
 from functools import lru_cache
 from base64 import b64encode
 
 warnings.filterwarnings('ignore')
+logger = logging.getLogger(__name__)
 
 
 class B3Data:
@@ -19,8 +22,10 @@ class B3Data:
         return b64encode(text.encode('ascii')).decode()
 
     def _get(self, url):
-        print(url)
-        return self.session.get(url)
+        logger.debug('GET %s', url)
+        response = self.session.get(url)
+        response.raise_for_status()
+        return response
     
     @lru_cache
     def list_all_assets(self) -> pd.DataFrame:
